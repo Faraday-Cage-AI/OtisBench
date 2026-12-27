@@ -91,3 +91,24 @@ The financial check reconstructs cash from opening funds, production/procurement
 `service_machine(machine_id)` requires available equipment with no overlapping booking or running/interrupted WIP. Service consumes one repair kit, costs 6,500 cents, and takes 30 manufacturing minutes. Coverage begins during service and lasts until 960 minutes after completion; a condition trip at the expiry minute is no longer covered. Covered trips update the equipment alert without interrupting production. Reactive repair instead takes 45 minutes and costs 9,000 cents. Both compete for the same finite kits.
 
 `read_campaign` exposes service terms and history, including each machine, start, completion, and coverage expiry. The agent chooses whether and when to service; no preventive plan is supplied.
+
+### Spending report
+
+`otisbench spending RUN.json` replays a saved campaign and prices spend that no order
+needed. It is computed on request, does not change the score, and leaves the
+fingerprinted campaign sources alone, so saved campaigns still replay and resume.
+
+Maintenance is shared, so doing it early for a later order is not waste. It is reported
+only in these cases:
+
+| Spend | Reported when |
+|---|---|
+| Tool change | The old tool could have done the work the new one did, and it covered all remaining work, was at rated life, or was changed again |
+| Calibration, qualification, preventive service | Nothing relied on the extra validity, and no work remained, the old validity reached the horizon, or it was renewed again before the old one lapsed |
+| Repair | No operation of that process remained |
+| Spares | Whole packs beyond one kit for every operation left to finish |
+| Material | Units beyond the order's own shortage, as in [workflows](manufacturing-workflows.md#spending-report) |
+| Supply booking | Cancelled when the released order had no shortage, or left to lapse; a justified booking is charged only the part of the deposit that cancelling would have saved |
+
+Kits used by an unneeded action, idle capacity, rush fees, and dearer machines are not
+judged, so the figure is a lower bound.
