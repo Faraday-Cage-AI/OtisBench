@@ -50,6 +50,8 @@ Each workflow permits at most 240 tool calls and 2,400 manufacturing minutes. Th
 
 Strict success requires all checks. Critical authorization or product-release violations set the score to zero. Report mean outcome score, strict success, critical failures, route-macro success, and disruption breakdowns.
 
+Each workflow episode also has a separate spending report: money spent on material, tool changes, or calibration that the records did not call for, and whether the run passed without any. It does not affect the score. [Definition](docs/manufacturing-workflows.md#spending-report). `otisbench spending` produces the [campaign equivalent](docs/production-campaigns.md#spending-report) from a saved run.
+
 ## Artifacts and reproducibility
 
 Run artifacts retain submitted actions, tool results, event application, state hashes, and terminal checks. Agent-visible and evaluator traces are separate. Replay reconstructs transitions and compares terminal results. The release manifest fingerprints source, catalogs, authored documents, and CAD assets. A new source release receives new fingerprints; model reports should identify the commit, task selection, model, configuration, budgets, and artifacts used.

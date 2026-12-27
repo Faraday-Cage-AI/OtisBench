@@ -5,6 +5,7 @@ from .shopfloor import ManufacturingWorkflow,TOOLS
 
 
 from .shopfloor_views import AgentView,public_task
+from .spending import spending_report
 
 
 def summary(results):
@@ -38,5 +39,6 @@ def run(task,agent,checkpoint=None):
     except (ValueError,OSError) as exc:error=type(exc).__name__
     result=dict(task=visible_task,evaluator_task_id=task['id'],result=world.grade(),trace=deepcopy(world.trace),agent_trace=deepcopy(agent_trace),status='stopped' if error else 'finished' if world.finished else 'budget_exhausted')
     if error:result['error_type']=error
+    result['spending']=spending_report(task,world.trace)
     if checkpoint:checkpoint(result)
     return result

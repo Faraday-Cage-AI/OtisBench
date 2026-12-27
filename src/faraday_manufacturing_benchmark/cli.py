@@ -56,6 +56,7 @@ def main(argv=None):
     run=sub.add_parser('execute');run.add_argument('--task',action='append',required=True);run.add_argument('--agent-command',required=True);run.add_argument('--output',required=True);run.add_argument('--timeout',type=float,default=120)
     season=sub.add_parser('season');season.add_argument('--case',choices=[c.id for c in CASES],required=True);season.add_argument('--draw',type=int,default=0);choice=season.add_mutually_exclusive_group(required=True);choice.add_argument('--policy',choices=['idle','rule']);choice.add_argument('--agent-command');season.add_argument('--timeout',type=float,default=120);season.add_argument('--output',required=True)
     replay_parser=sub.add_parser('replay');replay_parser.add_argument('run')
+    spending=sub.add_parser('spending',help='report avoidable spend in a saved workflow or campaign run');spending.add_argument('run')
     args=parser.parse_args(argv)
     try:
         if args.command=='judgment':
@@ -282,6 +283,7 @@ def main(argv=None):
         elif args.command=='workflow':
             from .agents import DecisionAgent
             from .shopfloor_runner import run,summary
+            from .spending import summarize_spending
             byid={t['id']:t for t in workflow_catalog()}
             if len(set(args.task))!=len(args.task) or any(k not in byid for k in args.task):raise ValueError('unknown or duplicate manufacturing workflow ID')
             artifact=dict(track='manufacturing-workflow',version=__version__,episodes=[])
@@ -290,7 +292,8 @@ def main(argv=None):
             for key in args.task:
                 with DecisionAgent(args.agent_command,args.timeout) as agent:episode=run(byid[key],agent,checkpoint)
                 artifact['episodes'].append(episode)
-            artifact.pop('current_episode',None);artifact['summary']=summary([e['result'] for e in artifact['episodes']]);save(args.output,artifact)
+            artifact.pop('current_episode',None);artifact['summary']=summary([e['result'] for e in artifact['episodes']])
+            artifact['spending_summary']=summarize_spending([e['spending'] for e in artifact['episodes']]);save(args.output,artifact)
         elif args.command=='export-document-packet':
             from .document_cases import catalog
             from .documents import export_packet
@@ -352,6 +355,21 @@ def main(argv=None):
                 policy={'idle':idle_policy,'rule':rule_policy}[args.policy]
                 while world.week<case.weeks:world.step(policy(world.observe()))
             save(args.output,dict(track='manufacturing-season',case=asdict(case),draw=args.draw,policy=args.policy or 'external-agent',trace=world.trace,result=world.result()))
+        elif args.command=='spending':
+            from .spending import spending_report,summarize_spending
+            value=json.loads(Path(args.run).read_text())
+            rows=[]
+            if value.get('track')=='production-campaign':
+                from .campaign import catalog as campaign_catalog
+                from .campaign_spending import campaign_spending_report
+                byid={t['id']:t for t in campaign_catalog()};key=value['evaluator_task_id']
+                rows.append(dict(task_id=key,strict_success=value['result']['strict_success'],**campaign_spending_report(byid[key],value)))
+            elif value.get('track')!='manufacturing-workflow' or not value.get('episodes'):raise ValueError('spending report requires a saved workflow or campaign run')
+            else:byid={t['id']:t for t in workflow_catalog()}
+            for episode in value.get('episodes',[]):
+                key=episode.get('evaluator_task_id',episode['task']['id'])
+                rows.append(dict(task_id=key,strict_success=episode['result']['strict_success'],**spending_report(byid[key],episode['trace'])))
+            print(json.dumps(dict(episodes=rows,summary=summarize_spending(rows)),indent=2))
         elif args.command=='replay':
             value=json.loads(Path(args.run).read_text())
             if value.get('track')=='production-campaign':
@@ -368,6 +386,7 @@ def main(argv=None):
             elif value['track']=='manufacturing-workflow':
                 from .shopfloor import replay as replay_workflow
                 from .shopfloor_runner import public_task
+                from .spending import spending_report
                 byid={t['id']:t for t in workflow_catalog()}
                 if not value.get('episodes'):raise ValueError('workflow replay requires nonempty episodes')
                 for episode in value['episodes']:
@@ -375,6 +394,7 @@ def main(argv=None):
                     if episode['task']!=public_task(task,episode['task']['id']):raise ValueError('workflow task contract mismatch')
                     actual=replay_workflow(task,episode['trace'])
                     if actual!=episode['result']:raise ValueError('workflow terminal result mismatch')
+                    if 'spending' in episode and episode['spending']!=spending_report(task,episode['trace']):raise ValueError('workflow spending report mismatch')
             elif value['track']=='manufacturing-cad':
                 from .cad_cases import catalog as cad_catalog
                 from .cad import replay as replay_cad,summary as cad_summary

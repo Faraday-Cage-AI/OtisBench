@@ -75,6 +75,28 @@ Suite summaries report mean score, strict successes, critical failures, a
 family-macro strict rate, and separate manufacturing-family and disruption
 breakdowns. Case counts do not substitute for family coverage.
 
+### Spending report
+
+The budget check asks whether spend stayed under the limit, not whether it was needed.
+Each episode also carries a `spending` report, kept outside `result`; it does not change
+the score, strict success, or replay of earlier runs, and the agent never receives it.
+
+| Field | Meaning |
+|---|---|
+| `spent_cents` | Total spend, as in the grade |
+| `wasted_cents` | Spend the plant's records at that moment did not call for |
+| `strict_success_without_waste` | Strict success with `wasted_cents` of zero |
+| `findings` | Call index, kind, and cost of each item |
+
+Three kinds are reported: material beyond the remaining shortage (the supplier minimum
+is allowed), a tool change on a machine that could still finish the lot, and calibration
+of an instrument already valid past the horizon. Cover bought for a lot under
+investigation, or around a delayed inherited order, is not reported. Rush fees on needed
+orders, overtime, and the choice of a dearer machine are not judged, so the figure is a
+lower bound. [Campaigns](production-campaigns.md#spending-report) use their own rules.
+
+`otisbench spending RUN.json` prints the same report for any saved workflow run.
+
 ## Route index
 
 | Family | Product | Material | Operation route | Cases |
